@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>شمس</title>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at center, #0b1230 0%, #050816 55%, #01020a 100%);
+  }
+  canvas { display: block; }
+
+  /* Text sits well below the sun, on its own soft dark band */
+  #textWrap {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    padding: 60px 20px 6vh;
+    text-align: center;
+    background: linear-gradient(to top, rgba(1,2,10,0.92) 0%, rgba(1,2,10,0.6) 55%, rgba(1,2,10,0) 100%);
+    pointer-events: none;
+  }
+  #text {
+    font-family: 'Reem Kufi', sans-serif;
+    font-size: clamp(40px, 8.5vw, 96px);
+    line-height: 1.3;
+    background: linear-gradient(180deg, #fff3c4 0%, #ffd56a 45%, #d99a2b 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 14px rgba(255,190,70,0.75)) drop-shadow(0 2px 2px rgba(0,0,0,0.9));
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 3s ease, transform 3s ease;
+  }
+  #text.show { opacity: 1; transform: translateY(0); }
+  #line {
+    width: min(260px, 50vw); height: 2px; margin: 14px auto 0;
+    background: linear-gradient(90deg, transparent, #ffd56a, transparent);
+    opacity: 0; transition: opacity 3s ease 1s;
+  }
+  #line.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="textWrap">
+  <div id="text">أحلى شماسي بالدنيا</div>
+  <div id="line"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
+camera.position.z = 11;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+// ---------- Stars: colored, twinkling ----------
+const starCount = 2500;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(starCount * 3);
+const starCol = new Float32Array(starCount * 3);
+const palette = [
+  new THREE.Color(0xffffff),
+  new THREE.Color(0xcfe0ff),
+  new THREE.Color(0xffe6b0),
+  new THREE.Color(0xffc9a0)
+];
+for (let i = 0; i < starCount; i++) {
+  starPos[i * 3]     = (Math.random() - 0.5) * 1400;
+  starPos[i * 3 + 1] = (Math.random() - 0.5) * 1400;
+  starPos[i * 3 + 2] = (Math.random() - 0.5) * 1400;
+  const c = palette[Math.floor(Math.random() * palette.length)];
+  starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+const starMat = new THREE.PointsMaterial({
+  size: 1.8, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false
+});
+const stars = new THREE.Points(starGeo, starMat);
+scene.add(stars);
+
+// ---------- Glow helpers ----------
+function glowTexture(inner, mid) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.35, mid);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+function glowSprite(size, inner, mid, opacity) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTexture(inner, mid),
+    transparent: true, opacity: opacity,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  s.scale.set(size, size, 1);
+  return s;
+}
+
+// ---------- Sun ----------
+const sunGroup = new THREE.Group();
+sunGroup.position.y = 1.4;          // lifted so the text has room below
+scene.add(sunGroup);
+
+const tex = document.createElement('canvas');
+tex.width = 512; tex.height = 256;
+const tg = tex.getContext('2d');
+const base = tg.createLinearGradient(0, 0, 0, 256);
+base.addColorStop(0, '#ffe08a');
+base.addColorStop(0.5, '#ffa826');
+base.addColorStop(1, '#ffe08a');
+tg.fillStyle = base;
+tg.fillRect(0, 0, 512, 256);
+for (let i = 0; i < 1100; i++) {
+  tg.fillStyle = `rgba(${210 + Math.random() * 45}, ${90 + Math.random() * 120}, 20, ${Math.random() * 0.25})`;
+  tg.beginPath();
+  tg.arc(Math.random() * 512, Math.random() * 256, Math.random() * 14 + 2, 0, Math.PI * 2);
+  tg.fill();
+}
+const core = new THREE.Mesh(
+  new THREE.SphereGeometry(2, 64, 64),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(tex) })
+);
+sunGroup.add(core);
+
+// Strong layered glow
+const glowA = glowSprite(7,  'rgba(255,245,200,1)',   'rgba(255,190,70,0.55)', 1.0);
+const glowB = glowSprite(13, 'rgba(255,200,90,0.75)',  'rgba(255,120,30,0.25)', 0.9);
+const glowC = glowSprite(24, 'rgba(255,150,50,0.45)',  'rgba(255,90,20,0.12)',  0.8);
+sunGroup.add(glowA); sunGroup.add(glowB); sunGroup.add(glowC);
+
+// ---------- Rays (rotate a full 360) ----------
+const rays = new THREE.Group();
+const rayCount = 24;
+for (let i = 0; i < rayCount; i++) {
+  const long = i % 2 === 0;
+  const len = long ? 3.4 : 2.2;
+  const ray = new THREE.Mesh(
+    new THREE.ConeGeometry(0.15, len, 16),
+    new THREE.MeshBasicMaterial({
+      color: long ? 0xffe08a : 0xffb347,
+      transparent: true, opacity: 0.8,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  const angle = (i / rayCount) * Math.PI * 2;
+  const dist = 2 + len / 2 + 0.2;
+  ray.position.set(Math.cos(angle) * dist, Math.sin(angle) * dist, 0);
+  ray.rotation.z = angle - Math.PI / 2;
+  rays.add(ray);
+}
+sunGroup.add(rays);
+
+// ---------- Thin golden rings orbiting the sun ----------
+function ring(radius, tube, color, opacity, tiltX, tiltY) {
+  const r = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, tube, 16, 200),
+    new THREE.MeshBasicMaterial({
+      color: color, transparent: true, opacity: opacity,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    })
+  );
+  r.rotation.x = tiltX;
+  r.rotation.y = tiltY;
+  return r;
+}
+const ring1 = ring(6.2, 0.025, 0xffd56a, 0.85, 1.25, 0.2);
+const ring2 = ring(7.2, 0.018, 0xffb347, 0.6, 1.05, -0.35);
+sunGroup.add(ring1); sunGroup.add(ring2);
+
+// ---------- Floating golden sparks ----------
+const sparkCount = 160;
+const sparkGeo = new THREE.BufferGeometry();
+const sparkPos = new Float32Array(sparkCount * 3);
+const sparkData = [];
+for (let i = 0; i < sparkCount; i++) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 3.5 + Math.random() * 5;
+  sparkData.push({ a, r, speed: 0.1 + Math.random() * 0.3 });
+  sparkPos[i * 3]     = Math.cos(a) * r;
+  sparkPos[i * 3 + 1] = Math.sin(a) * r;
+  sparkPos[i * 3 + 2] = (Math.random() - 0.5) * 3;
+}
+sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+  color: 0xffe9a0, size: 0.09, transparent: true, opacity: 0.9,
+  blending: THREE.AdditiveBlending, depthWrite: false
+}));
+sunGroup.add(sparks);
+
+// ---------- Mouse parallax ----------
+let mx = 0, my = 0;
+addEventListener('mousemove', e => {
+  mx = (e.clientX / innerWidth - 0.5) * 2;
+  my = (e.clientY / innerHeight - 0.5) * 2;
+});
+
+// ---------- Animation ----------
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  core.rotation.y = t * 0.15;
+  rays.rotation.z = t * 0.25;
+  ring1.rotation.z = t * 0.2;
+  ring2.rotation.z = -t * 0.15;
+
+  const p1 = 1 + Math.sin(t * 1.6) * 0.05;
+  const p2 = 1 + Math.sin(t * 0.9) * 0.06;
+  glowA.scale.set(7 * p1, 7 * p1, 1);
+  glowB.scale.set(13 * p2, 13 * p2, 1);
+  glowC.scale.set(24 * p2, 24 * p2, 1);
+
+  stars.rotation.y = t * 0.01;
+  starMat.opacity = 0.8 + Math.sin(t * 2) * 0.1;   // gentle twinkle
+
+  const pos = sparkGeo.attributes.position;
+  for (let i = 0; i < sparkCount; i++) {
+    sparkData[i].a += sparkData[i].speed * 0.004;
+    pos.setX(i, Math.cos(sparkData[i].a) * sparkData[i].r);
+    pos.setY(i, Math.sin(sparkData[i].a) * sparkData[i].r);
+  }
+  pos.needsUpdate = true;
+
+  camera.position.x += (mx * 1.2 - camera.position.x) * 0.03;
+  camera.position.y += (-my * 0.8 - camera.position.y) * 0.03;
+  camera.lookAt(0, 0.8, 0);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+setTimeout(() => {
+  document.getElementById('text').classList.add('show');
+  document.getElementById('line').classList.add('show');
+}, 1500);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
